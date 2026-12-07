@@ -1,8 +1,6 @@
 ﻿Add-Type -AssemblyName PresentationFramework, WindowsBase, System.Windows.Forms
 
-$suggestedGame = 'H:\Grand Theft Auto VI\game'
-$defaultGame = if (Test-Path -LiteralPath (Join-Path $suggestedGame 'game_scarlett_master.exe') -PathType Leaf) { $suggestedGame } else { '' }
-$settings = @{ Game = [string]$defaultGame; Channel = 'Automatico'; Profile = 'Series S'; Artwork = 'night'; Language = 'pt' }
+$settings = @{ Game = ''; Channel = 'Automatico'; Profile = 'Series S'; Language = 'pt' }
 if (Test-Path -LiteralPath $config) {
     try {
         $saved = Get-Content -LiteralPath $config -Raw | ConvertFrom-Json
@@ -19,12 +17,13 @@ $window.Icon = [Windows.Media.Imaging.BitmapFrame]::Create([uri](Join-Path $PSSc
 [LarpDeckWindow]::KeepMaximizedInsideWorkArea($window)
 $window.FindName('BrandIcon').Source = [Windows.Media.Imaging.BitmapFrame]::Create([uri](Join-Path $PSScriptRoot 'art\larp-deck-mark.png'))
 $ui = @{}
-foreach ($name in 'Hardware','Channels','Profiles','Route','Game','Browse','Status','Busy','Play','Update','Artwork','NightArt','DayArt','ArtTitle','ArtCredit',
+foreach ($name in 'Hardware','Channels','Profiles','Route','Game','Browse','Status','Busy','Play','Update','Artwork','ArtTitle','ArtCredit',
     'Settings','MinimizeWindow','CloseWindow','SettingsPanel','SettingsTarget','SettingsFields','SettingsStatus','DismissSettings','SaveGameSettings','ArtFrame',
-    'Language','SetupTitle','ChannelLabel','ProfileLabel','GameLabel','PlayLabel','SettingsLabel','AutoChannel','CommunityChannel','ProjectGitHub') {
+    'Language','SetupTitle','ChannelLabel','ProfileLabel','GameLabel','PlayLabel','SettingsLabel','AutoChannel','CommunityChannel','ProjectGitHub',
+    'ReleaseNews','ReleasesPanel','ReleaseTitle','ReleaseRows','OpenLauncherRelease','RefreshReleases','DismissReleases') {
     $ui[$name] = $window.FindName($name)
 }
-$ui.Game.Text = $settings.Game
+$script:gameFolder = $settings.Game
 $strings = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Strings.json')) | ConvertFrom-Json
 $ui.Language.SelectedValue = if ($settings.Language -in 'pt','en','es') { $settings.Language } else { 'pt' }
 
@@ -32,6 +31,9 @@ $script:pending = $null
 $script:session = $null
 $script:lastLog = $null
 $script:configuration = $null
+$script:updateJob = $null
+$script:updateData = $null
+$script:updateChecked = $false
 
 function Translate([string]$key) {
     $index = switch ($ui.Language.SelectedItem.Tag) { en { 1 } es { 2 } default { 0 } }
@@ -43,7 +45,7 @@ function Set-Language {
     foreach ($name in 'SetupTitle','ChannelLabel','ProfileLabel','GameLabel','PlayLabel','SettingsLabel') {
         $ui[$name].Text = Translate $name
     }
-    foreach ($name in 'AutoChannel','CommunityChannel','Browse','Update','NightArt','DayArt','DismissSettings','SaveGameSettings') {
+    foreach ($name in 'AutoChannel','CommunityChannel','Browse','Update','DismissSettings','SaveGameSettings') {
         $ui[$name].Content = Translate $name
     }
     foreach ($name in 'MinimizeWindow','CloseWindow','Settings','Language') {
@@ -54,8 +56,11 @@ function Set-Language {
     [Windows.Automation.AutomationProperties]::SetName($ui.Game, (Translate 'GameLabel'))
     $ui.Hardware.Text = if ($gpus.Count) { $gpus -join '  /  ' } else { Translate 'NoGpu' }
     $ui.Hardware.ToolTip = $ui.Hardware.Text
-    Show-Artwork $ui.DayArt.IsChecked
+    $ui.ArtTitle.Text = Translate 'ArtTitle'
+    $ui.ArtCredit.Text = Translate 'OriginalArt'
+    Show-GameFolder
     Show-RunnerStatus
+    Show-ReleaseNews
     if ($script:pending) { $ui.Status.Text = Translate 'Downloading' }
 }
 
@@ -80,18 +85,108 @@ function Get-Channel {
 function Save-Settings {
     New-Item -ItemType Directory -Path $root -Force | Out-Null
     $current = @{
-        Game = $ui.Game.Text.Trim().Trim('"')
+        Game = $script:gameFolder
         Channel = Get-SelectedTag $ui.Channels
         Profile = Get-SelectedTag $ui.Profiles
-        Artwork = if ($ui.DayArt.IsChecked) { 'postcard' } else { 'night' }
         Language = [string]$ui.Language.SelectedValue
     }
     $current | ConvertTo-Json | Set-Content -LiteralPath $config -Encoding UTF8
 }
 
-function Show-Artwork([bool]$postcard) {
-    $file = if ($postcard) { 'art\vice-city.jpg' } else { 'art\vice-city-night.png' }
-    $artPath = Join-Path $PSScriptRoot $file
+function Show-GameFolder {
+    $ui.Game.Text = if ($script:gameFolder) { $script:gameFolder } else { Translate 'NoFolder' }
+    $ui.Game.ToolTip = $ui.Game.Text
+}
+
+function Select-GameFolder {
+    $dialog = [Windows.Forms.FolderBrowserDialog]::new()
+    $dialog.Description = Translate 'SelectFolder'
+    try {
+        if ($script:gameFolder -and (Test-Path -LiteralPath $script:gameFolder -PathType Container)) {
+            $dialog.SelectedPath = $script:gameFolder
+        }
+        if ($dialog.ShowDialog() -ne 'OK') { return }
+        if (!(Test-Path -LiteralPath (Join-Path $dialog.SelectedPath 'game_scarlett_master.exe') -PathType Leaf)) {
+            $ui.Status.Text = Translate 'SelectFolder'
+            return
+        }
+        $script:gameFolder = $dialog.SelectedPath
+        Save-Settings
+        Show-GameFolder
+        Show-RunnerStatus
+    } catch { $ui.Status.Text = $_.Exception.Message }
+    finally { $dialog.Dispose() }
+}
+
+function Add-ReleaseRow([string]$label, [string]$installed, [string]$available, [bool]$hasUpdate) {
+    $group = [Windows.Controls.StackPanel]::new()
+    $group.Margin = '0,4,0,15'
+    $title = [Windows.Controls.TextBlock]::new()
+    $title.Text = $label
+    $title.FontSize = 15
+    $title.FontWeight = 'SemiBold'
+    $message = [Windows.Controls.TextBlock]::new()
+    $message.Margin = '0,4,0,0'
+    $message.TextWrapping = 'Wrap'
+    $message.Foreground = $window.FindResource($(if ($hasUpdate) { 'TextAccent' } else { 'TextMuted' }))
+    $message.Text = if (!$script:updateChecked -or $script:updateJob) { Translate 'CheckingUpdates' }
+        elseif (!$available) { Translate 'CheckFailed' }
+        elseif (!$installed) { (Translate 'NotInstalled') -f $available }
+        elseif ($hasUpdate) { (Translate 'NewVersion') -f $installed,$available }
+        else { (Translate 'CurrentVersion') -f $installed }
+    [void]$group.Children.Add($title)
+    [void]$group.Children.Add($message)
+    [void]$ui.ReleaseRows.Children.Add($group)
+}
+
+function Show-ReleaseNews {
+    $ui.ReleaseTitle.Text = Translate 'Updates'
+    $ui.OpenLauncherRelease.Content = Translate 'GetLauncher'
+    $ui.RefreshReleases.Content = Translate 'Recheck'
+    $ui.DismissReleases.Content = Translate 'DismissSettings'
+    $ui.RefreshReleases.IsEnabled = !$script:updateJob
+    $ui.ReleaseRows.Children.Clear()
+    $available = $script:updateData.Launcher
+    $launcherUpdate = $available -and ([version]$available -gt $launcherVersion)
+    $ui.OpenLauncherRelease.Visibility = if ($launcherUpdate) { 'Visible' } else { 'Collapsed' }
+    $count = [int][bool]$launcherUpdate
+    $seen = [int][bool]$available
+    $launcherTag = if ($available) { "v$available" }
+    Add-ReleaseRow 'Larp Deck' "v$launcherVersion" $launcherTag $launcherUpdate
+    foreach ($channel in $sources.Keys) {
+        $installed = Get-RunnerTag $channel
+        $available = if ($script:updateData) { $script:updateData.Runners[$channel] }
+        $hasUpdate = $installed -and $available -and ($installed -ne $available)
+        if ($hasUpdate) { $count++ }
+        if ($available) { $seen++ }
+        $label = if ($channel -eq 'AMD comunitario') { Translate 'CommunityChannel' } else { $channel }
+        Add-ReleaseRow "Larp · $label" $installed $available $hasUpdate
+    }
+    $heading = Translate 'Updates'
+    $ui.ReleaseNews.Content = if ($script:updateJob -or !$script:updateChecked) { "$heading …" }
+        elseif ($count) { "$heading ($count)" }
+        elseif ($seen -eq 4) { "$heading ✓" }
+        else { "$heading !" }
+    $ui.ReleaseNews.ToolTip = if ($script:updateJob) { Translate 'CheckingUpdates' }
+}
+
+function Start-UpdateCheck {
+    if ($script:updateJob) { return }
+    try {
+        $backend = Join-Path $PSScriptRoot 'LarpDeck.ps1'
+        $script:updateJob = Start-Job -ArgumentList $backend -ScriptBlock {
+            param($scriptPath)
+            & $scriptPath -CheckUpdates
+        }
+    } catch {
+        $script:updateData = $null
+        $script:updateChecked = $true
+    }
+    Show-ReleaseNews
+}
+
+function Show-Artwork {
+    $artPath = Join-Path $PSScriptRoot 'art\vice-city-night.png'
     $bitmap = [Windows.Media.Imaging.BitmapImage]::new()
     $bitmap.BeginInit()
     $bitmap.CacheOption = 'OnLoad'
@@ -99,10 +194,8 @@ function Show-Artwork([bool]$postcard) {
     $bitmap.EndInit()
     $brush = [Windows.Media.ImageBrush]::new($bitmap)
     $brush.Stretch = 'UniformToFill'
-    $brush.AlignmentX = if ($postcard) { 'Center' } else { 'Right' }
+    $brush.AlignmentX = 'Right'
     $ui.Artwork.Background = $brush
-    $ui.ArtTitle.Visibility = if ($postcard) { 'Collapsed' } else { 'Visible' }
-    $ui.ArtCredit.Text = if ($postcard) { 'Grand Theft Auto VI · Rockstar Games' } else { Translate 'OriginalArt' }
 }
 
 function Show-RunnerStatus {
@@ -117,11 +210,11 @@ function Show-RunnerStatus {
     $repo = $sources[$channel][0]
     $label = if ($channel -eq 'AMD comunitario') { Translate 'CommunityChannel' } else { $channel }
     $ui.Route.Text = "$label · $repo"
-    $runner = Get-Runner $channel
-    if ($runner) {
-        $version = Split-Path $runner -Leaf
-        if ($version -eq 'Larp') { $version = Split-Path (Split-Path $runner -Parent) -Leaf }
-        $ui.Status.Text = (Translate 'Installed') -f $version
+    $version = Get-RunnerTag $channel
+    $available = if ($script:updateData) { $script:updateData.Runners[$channel] }
+    if ($version) {
+        $ui.Status.Text = if ($available -and $available -ne $version) { (Translate 'NewVersion') -f $version,$available }
+            else { (Translate 'Installed') -f $version }
     } else {
         $ui.Status.Text = Translate 'ToInstall'
     }
@@ -305,7 +398,7 @@ function Start-Game($runner, $request) {
 
 function Set-Busy([bool]$busy) {
     $ui.Busy.Visibility = if ($busy) { 'Visible' } else { 'Hidden' }
-    foreach ($name in 'Channels','Profiles','Game','Browse','Play','Settings','SaveGameSettings') {
+    foreach ($name in 'Channels','Profiles','Browse','Play','Settings','SaveGameSettings') {
         $ui[$name].IsEnabled = !$busy
     }
     $ui.Update.IsEnabled = !$busy -and [bool](Get-Channel)
@@ -317,7 +410,7 @@ function Invoke-Launcher([bool]$launch) {
         Assert-GameClosed
         $channel = Get-Channel
         if (!$channel) { throw (Translate 'Choose') }
-        $folder = $ui.Game.Text.Trim().Trim('"')
+        $folder = $script:gameFolder
         if ($launch -and (!$folder -or ![IO.Path]::IsPathRooted($folder) -or
             !(Test-Path -LiteralPath (Join-Path $folder 'game_scarlett_master.exe') -PathType Leaf))) {
             throw (Translate 'SelectFolder')
@@ -345,29 +438,30 @@ function Invoke-Launcher([bool]$launch) {
 
 Restore-Choice $ui.Channels $settings.Channel
 Restore-Choice $ui.Profiles $settings.Profile
-$ui.DayArt.IsChecked = $settings.Artwork -eq 'postcard'
-$ui.NightArt.IsChecked = !$ui.DayArt.IsChecked
+Show-Artwork
 Set-Language
 $ui.Language.Add_SelectionChanged({ Set-Language })
 
 foreach ($choice in $ui.Channels.Children) {
     $choice.Add_Checked({ Show-RunnerStatus })
 }
-$ui.NightArt.Add_Checked({ Show-Artwork $false })
-$ui.DayArt.Add_Checked({ Show-Artwork $true })
-$ui.Browse.Add_Click({
-    $dialog = [Windows.Forms.FolderBrowserDialog]::new()
-    try {
-        if (Test-Path -LiteralPath $ui.Game.Text -PathType Container) { $dialog.SelectedPath = $ui.Game.Text }
-        if ($dialog.ShowDialog() -eq 'OK') { $ui.Game.Text = $dialog.SelectedPath }
-    } finally { $dialog.Dispose() }
-})
+$ui.Browse.Add_Click({ Select-GameFolder })
 $ui.Update.Add_Click({ Invoke-Launcher $false })
 $ui.Play.Add_Click({ Invoke-Launcher $true })
-$ui.ProjectGitHub.Add_Click({ Start-Process 'https://github.com/filipe131115/larp-deck' })
+$ui.ProjectGitHub.Add_Click({ Start-Process $projectUrl })
+$ui.ReleaseNews.Add_Click({
+    if ($ui.ReleasesPanel.Visibility -eq 'Visible') { $ui.ReleasesPanel.Visibility = 'Collapsed'; return }
+    $ui.SettingsPanel.Visibility = 'Collapsed'
+    $ui.ReleasesPanel.Visibility = 'Visible'
+    Show-ReleaseNews
+})
+$ui.DismissReleases.Add_Click({ $ui.ReleasesPanel.Visibility = 'Collapsed' })
+$ui.RefreshReleases.Add_Click({ Start-UpdateCheck })
+$ui.OpenLauncherRelease.Add_Click({ Start-Process "$projectUrl/releases/latest" })
 $ui.Settings.Add_Click({
     if ($ui.SettingsPanel.Visibility -eq 'Visible') { $ui.SettingsPanel.Visibility = 'Collapsed' }
     else {
+        $ui.ReleasesPanel.Visibility = 'Collapsed'
         try { Open-GameSettings } catch { $ui.SettingsStatus.Text = $_.Exception.Message }
     }
 })
@@ -380,6 +474,7 @@ $ui.ArtFrame.Add_SizeChanged({
     $bounds = [Windows.Rect]::new(0, 0, $sender.ActualWidth, $sender.ActualHeight)
     $sender.Clip = [Windows.Media.RectangleGeometry]::new($bounds, 13, 13)
 })
+$window.Add_ContentRendered({ Start-UpdateCheck })
 $window.Add_Closing({
     param($sender, $eventArgs)
     if ($script:pending) {
@@ -393,6 +488,17 @@ $window.Add_Closing({
 $timer = [Windows.Threading.DispatcherTimer]::new()
 $timer.Interval = [TimeSpan]::FromMilliseconds(450)
 $timer.Add_Tick({
+    if ($script:updateJob -and $script:updateJob.State -notin 'NotStarted','Running') {
+        try { $script:updateData = Receive-Job -Job $script:updateJob -ErrorAction Stop }
+        catch { $script:updateData = $null }
+        finally {
+            Remove-Job -Job $script:updateJob -Force
+            $script:updateJob = $null
+            $script:updateChecked = $true
+        }
+        Show-ReleaseNews
+        if (!$script:pending -and !$script:session -and $ui.SettingsPanel.Visibility -ne 'Visible') { Show-RunnerStatus }
+    }
     if ($script:session -and $script:session.HasExited) {
         $ui.Status.Text = (Translate 'Ended') -f $script:session.ExitCode
         $ui.Status.ToolTip = $script:lastLog
@@ -406,6 +512,7 @@ $timer.Add_Tick({
         $result = Receive-Job -Job $operation.Job -ErrorAction Stop
         if (!$result.Runner) { throw (Translate 'NoRunner') }
         $ui.Status.Text = (Translate 'Installed') -f $result.Version
+        Show-ReleaseNews
         if ($ui.SettingsPanel.Visibility -eq 'Visible') { Open-GameSettings }
         if ($operation.Request.Launch) { Start-Game $result.Runner $operation.Request }
     } catch {
@@ -416,4 +523,7 @@ $timer.Add_Tick({
     }
 })
 $timer.Start()
-try { [void]$window.ShowDialog() } finally { $timer.Stop() }
+try { [void]$window.ShowDialog() } finally {
+    $timer.Stop()
+    if ($script:updateJob) { Remove-Job -Job $script:updateJob -Force }
+}

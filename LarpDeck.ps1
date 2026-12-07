@@ -1,4 +1,4 @@
-﻿param([switch]$Check, [string]$TestChannel, [string]$InstallChannel)
+﻿param([switch]$Check, [string]$TestChannel, [string]$InstallChannel, [switch]$CheckUpdates)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -11,12 +11,14 @@ $sources = [ordered]@{
     'AMD comunitario' = @('iceboerg00/larp-amd', '^larp-amd-fix-[\d.]+\.zip$')
 }
 $headers = @{ 'User-Agent' = 'LarpDeck' }
-$gpus = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
-$auto = if ($gpus -match 'NVIDIA') { 'NVIDIA' } elseif ($gpus -match 'AMD|Radeon') { 'AMD' }
+$launcherVersion = [version]'0.1.1'
+$projectUrl = 'https://github.com/filipe131115/larp-deck'
 
-function Find-Release($channel) {
+function Find-Release($channel, [hashtable]$catalog) {
     $repo, $pattern = $sources[$channel]
-    $releases = Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=20" -Headers $headers -TimeoutSec 20
+    $releases = if ($catalog) { $catalog[$repo] } else {
+        Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=20" -Headers $headers -TimeoutSec 15
+    }
     foreach ($release in $releases) {
         if ($release.draft -or $release.tag_name -notmatch '^v[\w.-]+$') { continue }
         foreach ($asset in $release.assets) {
@@ -26,6 +28,24 @@ function Find-Release($channel) {
         }
     }
     throw "Pacote completo com SHA-256 indisponivel para $channel."
+}
+function Get-UpdateCatalog {
+    $launcherTag = $null
+    try {
+        $latest = Invoke-RestMethod 'https://api.github.com/repos/filipe131115/larp-deck/releases/latest' -Headers $headers -TimeoutSec 12
+        if ($latest.tag_name -match '^v?(\d+\.\d+\.\d+)$') { $launcherTag = $Matches[1] }
+    } catch { }
+    $catalog = @{}
+    foreach ($repo in ($sources.Values | ForEach-Object { $_[0] } | Select-Object -Unique)) {
+        try {
+            $catalog[$repo] = Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=20" -Headers $headers -TimeoutSec 12
+        } catch { $catalog[$repo] = $null }
+    }
+    $runners = @{}
+    foreach ($channel in $sources.Keys) {
+        try { $runners[$channel] = (Find-Release $channel $catalog).Tag } catch { $runners[$channel] = $null }
+    }
+    [pscustomobject]@{ Launcher = $launcherTag; Runners = $runners }
 }
 function Find-Runner($path) {
     foreach ($dir in @((Join-Path $path 'Larp'), $path)) {
@@ -40,6 +60,13 @@ function Get-Runner($channel) {
         $runner = Find-Runner $folder.FullName
         if ($runner) { return $runner }
     }
+}
+function Get-RunnerTag([string]$channel) {
+    $runner = Get-Runner $channel
+    if (!$runner) { return }
+    $tag = Split-Path $runner -Leaf
+    if ($tag -eq 'Larp') { return (Split-Path (Split-Path $runner -Parent) -Leaf) }
+    return $tag
 }
 function Install-Runner($channel, $release) {
     $base = Join-Path $root $channel
@@ -82,6 +109,14 @@ function Install-Runner($channel, $release) {
             Remove-Item -LiteralPath $fullStage -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
+}
+if ($CheckUpdates) {
+    Get-UpdateCatalog
+    return
+}
+if (!$InstallChannel) {
+    $gpus = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+    $auto = if ($gpus -match 'NVIDIA') { 'NVIDIA' } elseif ($gpus -match 'AMD|Radeon') { 'AMD' }
 }
 if ($Check) {
     "GPU: $($gpus -join ', '); Auto: $auto"

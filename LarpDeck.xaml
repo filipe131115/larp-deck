@@ -162,6 +162,7 @@
                          TextTrimming="CharacterEllipsis" MaxWidth="250" FontSize="13"/>
               <Button x:Name="ProjectGitHub" Style="{StaticResource ButtonBase}" Content="GitHub" Height="31" Margin="0,0,8,0"
                       AutomationProperties.Name="Larp Deck · GitHub"/>
+              <Button x:Name="ReleaseNews" Style="{StaticResource ButtonBase}" Height="31" Margin="0,0,8,0"/>
               <ComboBox x:Name="Language" Style="{StaticResource SettingChoice}" Width="101" Height="31" Margin="0,0,8,0"
                         SelectedValuePath="Tag" AutomationProperties.Name="Idioma">
                 <ComboBoxItem Content="Português" Tag="pt"/>
@@ -207,17 +208,10 @@
                 <RadioButton x:Name="SeriesX" GroupName="Console" Content="Series X" Tag="Series X" Style="{StaticResource Choice}" Margin="4,0,0,0"/>
               </UniformGrid>
               <TextBlock x:Name="GameLabel" Style="{StaticResource Label}" Margin="0,20,0,8"/>
-              <Grid Height="40">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*"/>
-                  <ColumnDefinition Width="76"/>
-                </Grid.ColumnDefinitions>
-                <Border Background="#1D1627" BorderBrush="#49364F" BorderThickness="1" CornerRadius="9" Margin="0,0,7,0">
-                  <TextBox x:Name="Game" Background="Transparent" BorderThickness="0" Foreground="#F2E8F5" Padding="9,0"
-                           VerticalContentAlignment="Center" FontSize="12" CaretBrush="#FFE0EA" AutomationProperties.Name="Pasta do jogo"/>
-                </Border>
-                <Button x:Name="Browse" Grid.Column="1" Style="{StaticResource ButtonBase}" Content="Procurar"/>
-              </Grid>
+              <Button x:Name="Browse" Style="{StaticResource ButtonBase}" Height="41"
+                      Background="#38233C" BorderBrush="#9B5D83"/>
+              <TextBlock x:Name="Game" Margin="2,7,2,0" FontSize="12" Foreground="{StaticResource TextMuted}"
+                         TextTrimming="CharacterEllipsis"/>
             </StackPanel>
             </ScrollViewer>
             <StackPanel Grid.Row="1">
@@ -242,6 +236,20 @@
             </StackPanel>
           </Grid>
           </Border>
+          <Border x:Name="ReleasesPanel" Grid.Column="2" Visibility="Collapsed" CornerRadius="13" Background="#F71A1321"
+                  BorderBrush="#594057" BorderThickness="1" Padding="26" Margin="20,24,25,24">
+            <DockPanel>
+              <TextBlock x:Name="ReleaseTitle" DockPanel.Dock="Top" FontSize="29" FontWeight="SemiBold" Margin="0,0,0,15"/>
+              <WrapPanel DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,16,0,0">
+                <Button x:Name="OpenLauncherRelease" Style="{StaticResource ButtonBase}" Height="36" Margin="0,0,8,0"/>
+                <Button x:Name="RefreshReleases" Style="{StaticResource ButtonBase}" Height="36" Margin="0,0,8,0"/>
+                <Button x:Name="DismissReleases" Style="{StaticResource ButtonBase}" Height="36"/>
+              </WrapPanel>
+              <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="ReleaseRows"/>
+              </ScrollViewer>
+            </DockPanel>
+          </Border>
           <Border x:Name="ArtFrame" Grid.ColumnSpan="3" Panel.ZIndex="-1" Background="#231631">
             <Grid ClipToBounds="True">
               <Border x:Name="Artwork"/>
@@ -255,12 +263,8 @@
                   </LinearGradientBrush>
                 </Border.Background>
               </Border>
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="24">
-                <RadioButton x:Name="NightArt" GroupName="Art" Content="Noite" Style="{StaticResource Choice}" IsChecked="True" Margin="0,0,7,0" Opacity=".94"/>
-                <RadioButton x:Name="DayArt" GroupName="Art" Content="Postal GTA VI" Style="{StaticResource Choice}" Opacity=".94"/>
-              </StackPanel>
               <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,29,25">
-                <TextBlock x:Name="ArtTitle" Text="Vice City" TextAlignment="Right" FontSize="69" FontFamily="Bahnschrift" FontWeight="Bold">
+                <TextBlock x:Name="ArtTitle" TextAlignment="Right" FontSize="69" FontFamily="Bahnschrift" FontWeight="Bold">
                   <TextBlock.Foreground>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                       <GradientStop Color="#FFF1D9" Offset="0"/>
