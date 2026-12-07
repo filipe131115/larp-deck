@@ -26,7 +26,7 @@ foreach ($name in 'Hardware','Channels','Profiles','Route','Game','Browse','Stat
 $script:gameFolder = $settings.Game
 $strings = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Strings.json')) | ConvertFrom-Json
 $ui.Language.SelectedValue = if ($settings.Language -in 'pt','en','es') { $settings.Language } else { 'pt' }
-$localArtwork = Join-Path $root 'background.png'
+$backgroundPath = Join-Path $PSScriptRoot 'art\background.png'
 
 $script:pending = $null
 $script:session = $null
@@ -199,23 +199,19 @@ function Start-UpdateCheck {
 }
 
 function Show-Artwork {
-    $custom = Test-Path -LiteralPath $localArtwork -PathType Leaf
-    $artPath = if ($custom) { $localArtwork } else { Join-Path $PSScriptRoot 'art\vice-city-night.png' }
     $bitmap = [Windows.Media.Imaging.BitmapImage]::new()
     $bitmap.BeginInit()
     $bitmap.CacheOption = 'OnLoad'
-    $bitmap.UriSource = [uri]$artPath
+    $bitmap.UriSource = [uri]$backgroundPath
     $bitmap.EndInit()
     $brush = [Windows.Media.ImageBrush]::new($bitmap)
     $brush.Stretch = 'UniformToFill'
-    $brush.AlignmentX = if ($custom) { 'Center' } else { 'Right' }
-    if ($custom) { $brush.AlignmentY = 'Top' }
+    $brush.AlignmentX = 'Center'
+    $brush.AlignmentY = 'Top'
     $ui.Artwork.Background = $brush
-    if ($custom) {
-        $ui.ArtTitle.Visibility = 'Collapsed'
-        $ui.ArtCredit.Visibility = 'Collapsed'
-        $window.FindName('ArtworkShade').Visibility = 'Collapsed'
-    }
+    $ui.ArtTitle.Visibility = 'Collapsed'
+    $ui.ArtCredit.Visibility = 'Collapsed'
+    $window.FindName('ArtworkShade').Visibility = 'Collapsed'
 }
 
 function Show-RunnerStatus {

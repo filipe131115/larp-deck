@@ -14,14 +14,12 @@ No modo **Automático**, a tela indica qual variante corresponde à GPU detectad
 
 Os runners são instalados em **%LOCALAPPDATA%\LarpDeck**, separados por variante e versão. Cada pacote é conferido pelo SHA-256 divulgado na API do GitHub.
 
-![Tela principal do Larp Deck](art/preview.png)
-
 Para compilar o executável a partir do código-fonte no Windows, execute **src/Build-LarpDeck.ps1**. Ele usa o compilador do .NET Framework e os assemblies do Windows PowerShell.
 
 ## Créditos
 
 - Larp para Windows AMD e NVIDIA por [larpcity/larp](https://github.com/larpcity/larp).
 - Variante comunitária AMD por [iceboerg00/larp-amd](https://github.com/iceboerg00/larp-amd). O launcher da versão 4.5.1 serviu de referência para o painel de ajustes.
-- A arte de fundo e o ícone foram criados para o Larp Deck.
+- Banner de Grand Theft Auto VI de Rockstar Games. Ícone do Larp Deck criado para o launcher.
 
 O pacote do Larp Deck contém a interface do launcher e suas artes. O jogo e os runners são arquivos separados.

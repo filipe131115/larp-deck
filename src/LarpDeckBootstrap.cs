@@ -11,8 +11,8 @@ using System.Windows.Interop;
 [assembly: AssemblyTitle("Larp Deck")]
 [assembly: AssemblyProduct("Larp Deck")]
 [assembly: AssemblyDescription("Launcher para Larp")]
-[assembly: AssemblyVersion("0.1.2.0")]
-[assembly: AssemblyFileVersion("0.1.2.0")]
+[assembly: AssemblyVersion("0.1.3.0")]
+[assembly: AssemblyFileVersion("0.1.3.0")]
 
 internal static class LarpDeckApp
 {
