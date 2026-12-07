@@ -10,6 +10,8 @@ Use **Configurar pasta do jogo** para indicar onde está **game_scarlett_master.
 
 Ao abrir, o painel **Atualizações** consulta as versões do Larp Deck e dos três runners no GitHub. Uma nova versão do launcher pode ser baixada pelo link de Releases exibido nesse painel.
 
+No modo **Automático**, a tela indica qual variante corresponde à GPU detectada. Os perfis **Series S** e **Series X** mostram suas prioridades de desempenho e qualidade. Quando a pasta do jogo é encontrada, o launcher exibe **Pasta configurada** e mostra o caminho completo ao passar o mouse.
+
 Os runners são instalados em **%LOCALAPPDATA%\LarpDeck**, separados por variante e versão. Cada pacote é conferido pelo SHA-256 divulgado na API do GitHub.
 
 ![Tela principal do Larp Deck](art/preview.png)

@@ -19,13 +19,14 @@ $window.FindName('BrandIcon').Source = [Windows.Media.Imaging.BitmapFrame]::Crea
 $ui = @{}
 foreach ($name in 'Hardware','Channels','Profiles','Route','Game','Browse','Status','Busy','Play','Update','Artwork','ArtTitle','ArtCredit',
     'Settings','MinimizeWindow','CloseWindow','SettingsPanel','SettingsTarget','SettingsFields','SettingsStatus','DismissSettings','SaveGameSettings','ArtFrame',
-    'Language','SetupTitle','ChannelLabel','ProfileLabel','GameLabel','PlayLabel','SettingsLabel','AutoChannel','CommunityChannel','ProjectGitHub',
-    'ReleaseNews','ReleasesPanel','ReleaseTitle','ReleaseRows','OpenLauncherRelease','RefreshReleases','DismissReleases') {
+    'Language','ChannelLabel','ProfileLabel','SeriesSHint','SeriesXHint','GameLabel','PlayLabel','SettingsLabel','AutoChannel','CommunityChannel','ProjectGitHub',
+    'ReleaseNews','ReleasesPanel','ReleaseTitle','ReleaseRows','OpenLauncherRelease','RefreshReleases','DismissReleases','SessionPanel','LaunchActions') {
     $ui[$name] = $window.FindName($name)
 }
 $script:gameFolder = $settings.Game
 $strings = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Strings.json')) | ConvertFrom-Json
 $ui.Language.SelectedValue = if ($settings.Language -in 'pt','en','es') { $settings.Language } else { 'pt' }
+$localArtwork = Join-Path $root 'background.png'
 
 $script:pending = $null
 $script:session = $null
@@ -42,10 +43,10 @@ function Translate([string]$key) {
 }
 
 function Set-Language {
-    foreach ($name in 'SetupTitle','ChannelLabel','ProfileLabel','GameLabel','PlayLabel','SettingsLabel') {
+    foreach ($name in 'ChannelLabel','ProfileLabel','SeriesSHint','SeriesXHint','GameLabel','PlayLabel','SettingsLabel') {
         $ui[$name].Text = Translate $name
     }
-    foreach ($name in 'AutoChannel','CommunityChannel','Browse','Update','DismissSettings','SaveGameSettings') {
+    foreach ($name in 'AutoChannel','CommunityChannel','Update','DismissSettings','SaveGameSettings') {
         $ui[$name].Content = Translate $name
     }
     foreach ($name in 'MinimizeWindow','CloseWindow','Settings','Language') {
@@ -93,9 +94,21 @@ function Save-Settings {
     $current | ConvertTo-Json | Set-Content -LiteralPath $config -Encoding UTF8
 }
 
+function Test-GameFolder([string]$path) {
+    return [bool]($path -and [IO.Path]::IsPathRooted($path) -and
+        (Test-Path -LiteralPath (Join-Path $path 'game_scarlett_master.exe') -PathType Leaf))
+}
+
 function Show-GameFolder {
-    $ui.Game.Text = if ($script:gameFolder) { $script:gameFolder } else { Translate 'NoFolder' }
-    $ui.Game.ToolTip = $ui.Game.Text
+    $valid = Test-GameFolder $script:gameFolder
+    $ui.Game.Text = if ($valid) { "✓ $(Translate 'FolderReady')" }
+        elseif ($script:gameFolder) { Translate 'FolderUnavailable' }
+        else { Translate 'NoFolder' }
+    $ui.Game.Foreground = if ($valid) { [Windows.Media.BrushConverter]::new().ConvertFromString('#ACE4BD') }
+        else { $window.FindResource('TextMuted') }
+    $ui.Game.ToolTip = if ($script:gameFolder) { $script:gameFolder }
+    $ui.Browse.Content = if ($script:gameFolder) { Translate 'ChangeFolder' } else { Translate 'Browse' }
+    $ui.Browse.ToolTip = $ui.Game.ToolTip
 }
 
 function Select-GameFolder {
@@ -106,7 +119,7 @@ function Select-GameFolder {
             $dialog.SelectedPath = $script:gameFolder
         }
         if ($dialog.ShowDialog() -ne 'OK') { return }
-        if (!(Test-Path -LiteralPath (Join-Path $dialog.SelectedPath 'game_scarlett_master.exe') -PathType Leaf)) {
+        if (!(Test-GameFolder $dialog.SelectedPath)) {
             $ui.Status.Text = Translate 'SelectFolder'
             return
         }
@@ -186,7 +199,8 @@ function Start-UpdateCheck {
 }
 
 function Show-Artwork {
-    $artPath = Join-Path $PSScriptRoot 'art\vice-city-night.png'
+    $custom = Test-Path -LiteralPath $localArtwork -PathType Leaf
+    $artPath = if ($custom) { $localArtwork } else { Join-Path $PSScriptRoot 'art\vice-city-night.png' }
     $bitmap = [Windows.Media.Imaging.BitmapImage]::new()
     $bitmap.BeginInit()
     $bitmap.CacheOption = 'OnLoad'
@@ -194,8 +208,14 @@ function Show-Artwork {
     $bitmap.EndInit()
     $brush = [Windows.Media.ImageBrush]::new($bitmap)
     $brush.Stretch = 'UniformToFill'
-    $brush.AlignmentX = 'Right'
+    $brush.AlignmentX = if ($custom) { 'Center' } else { 'Right' }
+    if ($custom) { $brush.AlignmentY = 'Top' }
     $ui.Artwork.Background = $brush
+    if ($custom) {
+        $ui.ArtTitle.Visibility = 'Collapsed'
+        $ui.ArtCredit.Visibility = 'Collapsed'
+        $window.FindName('ArtworkShade').Visibility = 'Collapsed'
+    }
 }
 
 function Show-RunnerStatus {
@@ -207,9 +227,8 @@ function Show-RunnerStatus {
         $ui.Status.Text = ''
         return
     }
-    $repo = $sources[$channel][0]
     $label = if ($channel -eq 'AMD comunitario') { Translate 'CommunityChannel' } else { $channel }
-    $ui.Route.Text = "$label · $repo"
+    $ui.Route.Text = if ((Get-SelectedTag $ui.Channels) -eq 'Automatico') { "$(Translate 'AutoChannel') → $label" } else { $label }
     $version = Get-RunnerTag $channel
     $available = if ($script:updateData) { $script:updateData.Runners[$channel] }
     if ($version) {
@@ -411,8 +430,7 @@ function Invoke-Launcher([bool]$launch) {
         $channel = Get-Channel
         if (!$channel) { throw (Translate 'Choose') }
         $folder = $script:gameFolder
-        if ($launch -and (!$folder -or ![IO.Path]::IsPathRooted($folder) -or
-            !(Test-Path -LiteralPath (Join-Path $folder 'game_scarlett_master.exe') -PathType Leaf))) {
+        if ($launch -and !(Test-GameFolder $folder)) {
             throw (Translate 'SelectFolder')
         }
         Save-Settings
@@ -469,6 +487,18 @@ $ui.DismissSettings.Add_Click({ $ui.SettingsPanel.Visibility = 'Collapsed' })
 $ui.SaveGameSettings.Add_Click({ Save-GameSettings })
 $ui.MinimizeWindow.Add_Click({ $window.WindowState = 'Minimized' })
 $ui.CloseWindow.Add_Click({ $window.Close() })
+$window.Add_PreviewKeyDown({
+    param($sender, $eventArgs)
+    if ($eventArgs.Key -eq 'F11' -and !$eventArgs.IsRepeat) {
+        $window.WindowState = if ($window.WindowState -eq 'Maximized') { 'Normal' } else { 'Maximized' }
+        $eventArgs.Handled = $true
+    }
+})
+$window.Add_SizeChanged({
+    $ui.SessionPanel.Width = [Math]::Min(690, [Math]::Max(478, $window.ActualWidth * 0.49))
+    $ui.SessionPanel.MinHeight = if ($window.ActualHeight -ge 900) { 392 } else { 298 }
+    $ui.LaunchActions.Margin = [Windows.Thickness]::new(0, 0, 34, $window.ActualHeight * 0.24)
+})
 $ui.ArtFrame.Add_SizeChanged({
     param($sender, $eventArgs)
     $bounds = [Windows.Rect]::new(0, 0, $sender.ActualWidth, $sender.ActualHeight)

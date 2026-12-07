@@ -11,7 +11,7 @@ $sources = [ordered]@{
     'AMD comunitario' = @('iceboerg00/larp-amd', '^larp-amd-fix-[\d.]+\.zip$')
 }
 $headers = @{ 'User-Agent' = 'LarpDeck' }
-$launcherVersion = [version]'0.1.1'
+$launcherVersion = [version]'0.1.2'
 $projectUrl = 'https://github.com/filipe131115/larp-deck'
 
 function Find-Release($channel, [hashtable]$catalog) {

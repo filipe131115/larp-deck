@@ -66,8 +66,8 @@
                 <Setter TargetName="Surface" Property="Background" Value="#35243C"/>
               </Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Surface" Property="Background" Value="#4B293F"/>
-                <Setter TargetName="Surface" Property="BorderBrush" Value="#EE8DB4"/>
+                <Setter TargetName="Surface" Property="Background" Value="#61344F"/>
+                <Setter TargetName="Surface" Property="BorderBrush" Value="#FFADC6"/>
                 <Setter Property="Foreground" Value="#FFE0EC"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
@@ -153,11 +153,16 @@
         </Grid.RowDefinitions>
         <Border BorderBrush="#38293F" BorderThickness="0,0,0,1" Background="#17101F">
           <Grid Margin="25,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <Image x:Name="BrandIcon" Width="40" Height="40"/>
               <TextBlock Text="LARP DECK" Margin="11,0,0,0" VerticalAlignment="Center" FontSize="16" FontWeight="Bold"/>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
               <TextBlock x:Name="Hardware" Foreground="#D7CADD" VerticalAlignment="Center" Margin="0,0,15,0"
                          TextTrimming="CharacterEllipsis" MaxWidth="250" FontSize="13"/>
               <Button x:Name="ProjectGitHub" Style="{StaticResource ButtonBase}" Content="GitHub" Height="31" Margin="0,0,8,0"
@@ -179,64 +184,87 @@
           </Grid>
         </Border>
         <Grid Grid.Row="1" Margin="0">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="440"/>
-            <ColumnDefinition Width="0"/>
-            <ColumnDefinition Width="*"/>
-          </Grid.ColumnDefinitions>
-          <Border Margin="25,24,0,24" Padding="22" CornerRadius="17" Background="#EC190F22"
-                  BorderBrush="#86557472" BorderThickness="1" MaxHeight="645" VerticalAlignment="Center">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <StackPanel x:Name="LaunchActions" Grid.RowSpan="2" Orientation="Horizontal" HorizontalAlignment="Right"
+                      VerticalAlignment="Bottom" Margin="0,0,34,245">
+          <Button x:Name="Update" Width="166" Height="48" VerticalAlignment="Center" Margin="0,0,12,0"
+                  Style="{StaticResource ButtonBase}" Background="#F0211628" BorderBrush="#D589A8"
+                  Content="Baixar / atualizar"/>
+          <Button x:Name="Play" Width="230" Height="65" IsDefault="True" Style="{StaticResource ButtonBase}"
+                  Foreground="#231421" BorderBrush="#FFE0EB" BorderThickness="2" FontSize="22" FontWeight="Bold">
+            <Button.Background>
+              <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#FFD2A8" Offset="0"/>
+                <GradientStop Color="#F59AC7" Offset="1"/>
+              </LinearGradientBrush>
+            </Button.Background>
+            <StackPanel Orientation="Horizontal">
+              <Path Data="M 0,0 L 0,17 L 15,8.5 Z" Fill="#231421" Margin="0,0,11,0" VerticalAlignment="Center"/>
+              <TextBlock x:Name="PlayLabel"/>
+            </StackPanel>
+          </Button>
+          </StackPanel>
+          <Border x:Name="SessionPanel" Grid.Row="1" Margin="24,0,24,19" Padding="23,19" CornerRadius="15" Background="#F2191023"
+                  BorderBrush="#9E725E87" BorderThickness="1" HorizontalAlignment="Left" Width="690">
           <Grid>
             <Grid.RowDefinitions>
+              <RowDefinition Height="1.2*"/>
+              <RowDefinition Height="*" MinHeight="88"/>
               <RowDefinition Height="*"/>
               <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,8">
-            <StackPanel Margin="1,1">
-              <TextBlock x:Name="SetupTitle" FontWeight="SemiBold" FontSize="30" Margin="0,0,0,20"/>
-              <TextBlock x:Name="ChannelLabel" Style="{StaticResource Label}" Margin="0,0,0,8"/>
-              <UniformGrid x:Name="Channels" Columns="2" Rows="2" Height="87">
-                <RadioButton x:Name="AutoChannel" GroupName="Channel" Content="Automático" Tag="Automatico" Style="{StaticResource Choice}" Margin="0,0,4,4"/>
-                <RadioButton x:Name="AmdChannel" GroupName="Channel" Content="AMD" Tag="AMD" Style="{StaticResource Choice}" Margin="4,0,0,4"/>
-                <RadioButton x:Name="NvidiaChannel" GroupName="Channel" Content="NVIDIA" Tag="NVIDIA" Style="{StaticResource Choice}" Margin="0,4,4,0"/>
-                <RadioButton x:Name="CommunityChannel" GroupName="Channel" Content="AMD comunitário" Tag="AMD comunitario" Style="{StaticResource Choice}" Margin="4,4,0,0"/>
+            <StackPanel MinWidth="476" Margin="0,0,0,10">
+              <TextBlock x:Name="ChannelLabel" Style="{StaticResource Label}" Margin="0,0,0,6"/>
+              <UniformGrid x:Name="Channels" Columns="4" Rows="1" Height="44">
+                <RadioButton x:Name="AutoChannel" GroupName="Channel" Content="Automático" Tag="Automatico" Style="{StaticResource Choice}" Margin="0,0,4,0"/>
+                <RadioButton x:Name="AmdChannel" GroupName="Channel" Content="AMD" Tag="AMD" Style="{StaticResource Choice}" Margin="2,0,4,0"/>
+                <RadioButton x:Name="NvidiaChannel" GroupName="Channel" Content="NVIDIA" Tag="NVIDIA" Style="{StaticResource Choice}" Margin="2,0,4,0"/>
+                <RadioButton x:Name="CommunityChannel" GroupName="Channel" Content="AMD comunitário" Tag="AMD comunitario" Style="{StaticResource Choice}" FontSize="11.5" Margin="2,0,0,0"/>
               </UniformGrid>
-              <TextBlock x:Name="Route" Margin="0,8,0,0" Foreground="{StaticResource TextAccent}" FontSize="12" TextTrimming="CharacterEllipsis"/>
-              <TextBlock x:Name="ProfileLabel" Style="{StaticResource Label}" Margin="0,20,0,8"/>
-              <UniformGrid x:Name="Profiles" Columns="2" Height="40">
-                <RadioButton x:Name="SeriesS" GroupName="Console" Content="Series S" Tag="Series S" Style="{StaticResource Choice}" Margin="0,0,4,0"/>
-                <RadioButton x:Name="SeriesX" GroupName="Console" Content="Series X" Tag="Series X" Style="{StaticResource Choice}" Margin="4,0,0,0"/>
-              </UniformGrid>
-              <TextBlock x:Name="GameLabel" Style="{StaticResource Label}" Margin="0,20,0,8"/>
-              <Button x:Name="Browse" Style="{StaticResource ButtonBase}" Height="41"
-                      Background="#38233C" BorderBrush="#9B5D83"/>
-              <TextBlock x:Name="Game" Margin="2,7,2,0" FontSize="12" Foreground="{StaticResource TextMuted}"
-                         TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="Route" Margin="0,5,0,0" Foreground="{StaticResource TextAccent}" FontSize="12" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
-            </ScrollViewer>
-            <StackPanel Grid.Row="1">
-              <Grid Height="37" Margin="0,0,0,6">
-                <TextBlock x:Name="Status" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" FontSize="12"
-                           VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
-              </Grid>
-              <ProgressBar x:Name="Busy" Height="3" Margin="0,0,0,8" Visibility="Hidden" Background="#35213B" Foreground="#F39CB8" IsIndeterminate="True"/>
-              <Button x:Name="Play" Style="{StaticResource ButtonBase}" Height="54" IsDefault="True" Foreground="#231421" BorderBrush="#FFC2D4" FontSize="17" FontWeight="Bold">
-                <Button.Background>
-                  <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#FFD2A8" Offset="0"/>
-                    <GradientStop Color="#F59AC7" Offset="1"/>
-                  </LinearGradientBrush>
-                </Button.Background>
-                <StackPanel Orientation="Horizontal">
-                  <Path Data="M 0,0 L 0,13 L 11,6.5 Z" Fill="#231421" Margin="0,0,9,0" VerticalAlignment="Center"/>
-                  <TextBlock x:Name="PlayLabel"/>
-                </StackPanel>
-              </Button>
-              <Button x:Name="Update" Style="{StaticResource ButtonBase}" Content="Baixar / atualizar" Height="38" Margin="0,8,0,0"/>
+            <StackPanel Grid.Row="1" Margin="0,0,0,9">
+              <TextBlock x:Name="ProfileLabel" Style="{StaticResource Label}" Margin="0,0,0,6"/>
+              <UniformGrid x:Name="Profiles" Columns="2" Height="57">
+                <RadioButton x:Name="SeriesS" GroupName="Console" Tag="Series S" Style="{StaticResource Choice}" Margin="0,0,4,0"
+                             AutomationProperties.Name="Series S">
+                  <StackPanel>
+                    <TextBlock Text="Series S" TextAlignment="Center" FontWeight="Bold" FontSize="14"/>
+                    <TextBlock x:Name="SeriesSHint" TextAlignment="Center" FontWeight="Normal" FontSize="11" Margin="0,2,0,0"/>
+                  </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="SeriesX" GroupName="Console" Tag="Series X" Style="{StaticResource Choice}" Margin="4,0,0,0"
+                             AutomationProperties.Name="Series X">
+                  <StackPanel>
+                    <TextBlock Text="Series X" TextAlignment="Center" FontWeight="Bold" FontSize="14"/>
+                    <TextBlock x:Name="SeriesXHint" TextAlignment="Center" FontWeight="Normal" FontSize="11" Margin="0,2,0,0"/>
+                  </StackPanel>
+                </RadioButton>
+              </UniformGrid>
+            </StackPanel>
+            <StackPanel Grid.Row="2" Margin="0,0,0,9">
+              <TextBlock x:Name="GameLabel" Style="{StaticResource Label}" Margin="0,0,0,6"/>
+              <Border Background="#281B33" BorderBrush="#5C4165" BorderThickness="1" CornerRadius="8" Padding="10,5">
+                <DockPanel>
+                  <Button x:Name="Browse" DockPanel.Dock="Right" Style="{StaticResource ButtonBase}" Height="31"
+                          Background="#38233C" BorderBrush="#9B5D83" Padding="10,4" Margin="9,0,0,0"/>
+                  <TextBlock x:Name="Game" FontSize="12" Foreground="{StaticResource TextMuted}"
+                             TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                </DockPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Grid.Row="3">
+            <TextBlock x:Name="Status" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" FontSize="12"
+                       Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
+            <ProgressBar x:Name="Busy" Height="3" Margin="0,5,0,0" Visibility="Hidden"
+                         Background="#35213B" Foreground="#F39CB8" IsIndeterminate="True"/>
             </StackPanel>
           </Grid>
           </Border>
-          <Border x:Name="ReleasesPanel" Grid.Column="2" Visibility="Collapsed" CornerRadius="13" Background="#F71A1321"
+          <Border x:Name="ReleasesPanel" HorizontalAlignment="Right" Width="530" Visibility="Collapsed" CornerRadius="13" Background="#F71A1321"
                   BorderBrush="#594057" BorderThickness="1" Padding="26" Margin="20,24,25,24">
             <DockPanel>
               <TextBlock x:Name="ReleaseTitle" DockPanel.Dock="Top" FontSize="29" FontWeight="SemiBold" Margin="0,0,0,15"/>
@@ -250,10 +278,10 @@
               </ScrollViewer>
             </DockPanel>
           </Border>
-          <Border x:Name="ArtFrame" Grid.ColumnSpan="3" Panel.ZIndex="-1" Background="#231631">
+          <Border x:Name="ArtFrame" Grid.RowSpan="2" Panel.ZIndex="-1" Background="#231631">
             <Grid ClipToBounds="True">
               <Border x:Name="Artwork"/>
-              <Border IsHitTestVisible="False">
+              <Border x:Name="ArtworkShade" IsHitTestVisible="False">
                 <Border.Background>
                   <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                     <GradientStop Color="#5520122F" Offset="0"/>
@@ -263,7 +291,9 @@
                   </LinearGradientBrush>
                 </Border.Background>
               </Border>
-              <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,29,25">
+            </Grid>
+          </Border>
+              <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,29,25" IsHitTestVisible="False" Panel.ZIndex="-1">
                 <TextBlock x:Name="ArtTitle" TextAlignment="Right" FontSize="69" FontFamily="Bahnschrift" FontWeight="Bold">
                   <TextBlock.Foreground>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -274,9 +304,7 @@
                 </TextBlock>
                 <TextBlock x:Name="ArtCredit" Foreground="#E8D5E3" TextAlignment="Right" FontSize="13"/>
               </StackPanel>
-            </Grid>
-          </Border>
-          <Border x:Name="SettingsPanel" Grid.Column="2" Visibility="Collapsed" CornerRadius="13" Background="#F51A1321"
+          <Border x:Name="SettingsPanel" HorizontalAlignment="Right" Width="530" Visibility="Collapsed" CornerRadius="13" Background="#F51A1321"
                   BorderBrush="#594057" BorderThickness="1" Padding="26" Margin="20,24,25,24">
             <Grid>
               <Grid.RowDefinitions>
