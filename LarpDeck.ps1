@@ -8,10 +8,10 @@ $config = Join-Path $root 'settings.json'
 $sources = [ordered]@{
     AMD = @('larpcity/larp', '-windows-amd-FULL\.zip$')
     NVIDIA = @('larpcity/larp', '-windows(?:-nvidia)?-FULL\.zip$')
-    'AMD comunitario' = @('iceboerg00/larp-amd', '^larp-amd-fix-[\d.]+\.zip$')
+    'AMD comunitario' = @('iceboerg00/larp-amd', '^larp-amd-(?:fix-)?[0-9]+(?:\.[0-9]+)+\.zip$')
 }
 $headers = @{ 'User-Agent' = 'LarpDeck' }
-$launcherVersion = [version]'0.1.3'
+$launcherVersion = [version]'0.1.4'
 $projectUrl = 'https://github.com/filipe131115/larp-deck'
 
 function Find-Release($channel, [hashtable]$catalog) {
@@ -20,7 +20,7 @@ function Find-Release($channel, [hashtable]$catalog) {
         Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=20" -Headers $headers -TimeoutSec 15
     }
     foreach ($release in $releases) {
-        if ($release.draft -or $release.tag_name -notmatch '^v[\w.-]+$') { continue }
+        if ($release.draft -or $release.tag_name -notmatch '^(?:v[0-9][\w.-]*|amd-[0-9]+(?:\.[0-9]+)+)$') { continue }
         foreach ($asset in $release.assets) {
             if ($asset.name -match $pattern -and $asset.digest -match '^sha256:([0-9a-f]{64})$') {
                 return @{ Tag = $release.tag_name; Url = $asset.browser_download_url; Sha = $Matches[1]; Name = $asset.name }
@@ -56,7 +56,8 @@ function Find-Runner($path) {
 function Get-Runner($channel) {
     $base = Join-Path $root $channel
     if (!(Test-Path -LiteralPath $base)) { return }
-    foreach ($folder in (Get-ChildItem -LiteralPath $base -Directory -Filter 'v*' | Sort-Object CreationTimeUtc -Descending)) {
+    foreach ($folder in (Get-ChildItem -LiteralPath $base -Directory |
+        Where-Object Name -Match '^(?:v[0-9][\w.-]*|amd-[0-9]+(?:\.[0-9]+)+)$' | Sort-Object CreationTimeUtc -Descending)) {
         $runner = Find-Runner $folder.FullName
         if ($runner) { return $runner }
     }

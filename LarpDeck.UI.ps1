@@ -19,14 +19,14 @@ $window.FindName('BrandIcon').Source = [Windows.Media.Imaging.BitmapFrame]::Crea
 $ui = @{}
 foreach ($name in 'Hardware','Channels','Profiles','Route','Game','Browse','Status','Busy','Play','Update','Artwork','ArtTitle','ArtCredit',
     'Settings','MinimizeWindow','CloseWindow','SettingsPanel','SettingsTarget','SettingsFields','SettingsStatus','DismissSettings','SaveGameSettings','ArtFrame',
-    'Language','ChannelLabel','ProfileLabel','SeriesSHint','SeriesXHint','GameLabel','PlayLabel','SettingsLabel','AutoChannel','CommunityChannel','ProjectGitHub',
+    'Language','ChannelLabel','ProfileLabel','SeriesSHint','SeriesXHint','GameLabel','PlayLabel','SettingsLabel','AutoChannel','ProjectGitHub',
     'ReleaseNews','ReleasesPanel','ReleaseTitle','ReleaseRows','OpenLauncherRelease','RefreshReleases','DismissReleases','SessionPanel','LaunchActions') {
     $ui[$name] = $window.FindName($name)
 }
 $script:gameFolder = $settings.Game
 $strings = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Strings.json')) | ConvertFrom-Json
 $ui.Language.SelectedValue = if ($settings.Language -in 'pt','en','es') { $settings.Language } else { 'pt' }
-$backgroundPath = Join-Path $PSScriptRoot 'art\background.png'
+$localArtwork = Join-Path $root 'background.png'
 
 $script:pending = $null
 $script:session = $null
@@ -46,7 +46,7 @@ function Set-Language {
     foreach ($name in 'ChannelLabel','ProfileLabel','SeriesSHint','SeriesXHint','GameLabel','PlayLabel','SettingsLabel') {
         $ui[$name].Text = Translate $name
     }
-    foreach ($name in 'AutoChannel','CommunityChannel','Update','DismissSettings','SaveGameSettings') {
+    foreach ($name in 'AutoChannel','Update','DismissSettings','SaveGameSettings') {
         $ui[$name].Content = Translate $name
     }
     foreach ($name in 'MinimizeWindow','CloseWindow','Settings','Language') {
@@ -81,6 +81,11 @@ function Get-Channel {
     $channel = Get-SelectedTag $ui.Channels
     if ($channel -eq 'Automatico') { return $auto }
     return $channel
+}
+
+function Get-ChannelLabel([string]$channel) {
+    $choice = $ui.Channels.Children | Where-Object Tag -eq $channel | Select-Object -First 1
+    return [string]$choice.Content
 }
 
 function Save-Settings {
@@ -172,8 +177,7 @@ function Show-ReleaseNews {
         $hasUpdate = $installed -and $available -and ($installed -ne $available)
         if ($hasUpdate) { $count++ }
         if ($available) { $seen++ }
-        $label = if ($channel -eq 'AMD comunitario') { Translate 'CommunityChannel' } else { $channel }
-        Add-ReleaseRow "Larp · $label" $installed $available $hasUpdate
+        Add-ReleaseRow (Get-ChannelLabel $channel) $installed $available $hasUpdate
     }
     $heading = Translate 'Updates'
     $ui.ReleaseNews.Content = if ($script:updateJob -or !$script:updateChecked) { "$heading …" }
@@ -199,10 +203,12 @@ function Start-UpdateCheck {
 }
 
 function Show-Artwork {
+    $custom = Test-Path -LiteralPath $localArtwork -PathType Leaf
+    $artPath = if ($custom) { $localArtwork } else { Join-Path $PSScriptRoot 'art\background.png' }
     $bitmap = [Windows.Media.Imaging.BitmapImage]::new()
     $bitmap.BeginInit()
     $bitmap.CacheOption = 'OnLoad'
-    $bitmap.UriSource = [uri]$backgroundPath
+    $bitmap.UriSource = [uri]$artPath
     $bitmap.EndInit()
     $brush = [Windows.Media.ImageBrush]::new($bitmap)
     $brush.Stretch = 'UniformToFill'
@@ -223,7 +229,7 @@ function Show-RunnerStatus {
         $ui.Status.Text = ''
         return
     }
-    $label = if ($channel -eq 'AMD comunitario') { Translate 'CommunityChannel' } else { $channel }
+    $label = Get-ChannelLabel $channel
     $ui.Route.Text = if ((Get-SelectedTag $ui.Channels) -eq 'Automatico') { "$(Translate 'AutoChannel') → $label" } else { $label }
     $version = Get-RunnerTag $channel
     $available = if ($script:updateData) { $script:updateData.Runners[$channel] }
